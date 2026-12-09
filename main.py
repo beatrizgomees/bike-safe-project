@@ -7,7 +7,6 @@ O Broker (Mosquitto, no Docker) é o middleware: SV e MP só falam com ele.
 Cada componente é um processo separado; este arquivo só liga tudo para você clicar
 em executar. Para rodar um componente sozinho:
     python -m src.processing.modulo_processamento
-    python -m src.api.api
     python -m src.sensor.sensor_virtual
 """
 import os
@@ -36,7 +35,6 @@ def main():
 
     processos = [
         iniciar_processo("src.processing.modulo_processamento"),   # MP
-        iniciar_processo("src.api.api"),                           # API + dashboard
     ]
 
     sv = SensorVirtual.padrao()

@@ -1,3 +1,22 @@
+# Bike Safe: banco, broker, os serviços em Python (Processamento, Sensor Virtual e API) e o pgAdmin
+#
+#   docker compose up -d --build                  sobe tudo (o sensor roda uma vez e termina)
+#   docker compose up -d postgres mosquitto processamento api   sobe tudo menos o sensor
+#   docker compose run --rm sensor                 transmite os acidentes de novo
+
+# Configuração comum aos serviços em Python (Processamento, Sensor Virtual e API)
+x-python: &python
+  build: .
+  env_file: .env
+  environment:
+    POSTGRES_HOST: postgres
+    POSTGRES_PORT: "5432"
+    POSTGRES_DB: bikesafe
+    MQTT_HOST: mosquitto
+    MQTT_PORT: "1883"
+  volumes:
+    - .:/app            # código ao vivo e cache da geocodificação no seu PC
+
 services:
 
   postgres:
@@ -7,12 +26,14 @@ services:
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-admin}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
-      POSTGRES_DB: bikesafe            # o schema.sql usa este nome
+      POSTGRES_DB: bikesafe
     ports:
       # porta no seu PC (para DBeaver/pgAdmin); mude se a 5432 já estiver em uso
       - "${POSTGRES_PUBLISH_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+      # aplica o schema quando o banco é criado pela primeira vez
+      - ./src/utils/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d bikesafe"]
       interval: 5s
@@ -24,10 +45,10 @@ services:
     container_name: bikesafe-mosquitto
     restart: unless-stopped
     ports:
-      - "${MQTT_PUBLISH_PORT:-1883}:1883"   # MQTT (SV, MP, Middleware)
-      - "9001:9001"                         # MQTT sobre WebSocket (dashboard/mobile)
+      - "${MQTT_PUBLISH_PORT:-1883}:1883"   # MQTT (Sensor e Processamento)
+      - "9001:9001"                         # MQTT sobre WebSocket (app no navegador)
     configs:
-      # configuração embutida aqui mesmo: não depende de nenhum arquivo no seu PC
+      # configuração embutida no fim deste arquivo
       - source: mosquitto_conf
         target: /mosquitto/config/mosquitto.conf
     volumes:
@@ -38,32 +59,85 @@ services:
       timeout: 5s
       retries: 20
 
-  app:
-    build: .
-    container_name: bikesafe-app
+  processamento:
+    <<: *python
+    container_name: bikesafe-processamento
+    restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
       mosquitto:
         condition: service_healthy
-    env_file: .env
+    command: python -m src.processing.modulo_processamento
+
+  sensor:
+    <<: *python
+    container_name: bikesafe-sensor
+    restart: "no"                  # roda uma vez: publica, transmite e termina
+    depends_on:
+      processamento:
+        condition: service_started
+    command: python executar_sensor.py
+
+  api:
+    <<: *python                    # mesma imagem do Processamento e do Sensor
+    container_name: bikesafe-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: python -m src.api.api
     environment:
-      # dentro do Docker o banco é o serviço "postgres", não "localhost"
+      # dentro do Docker, o banco é chamado pelo nome do serviço
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"
       POSTGRES_DB: bikesafe
-      POSTGRES_USER: ${POSTGRES_USER:-admin}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      MQTT_HOST: mosquitto
-      MQTT_PORT: "1883"
+      API_PORT: "8000"
+    ports:
+      - "${API_PUBLISH_PORT:-8000}:8000"   # o app acessa localhost:8000
+
+  pgadmin:
+    image: dpage/pgadmin4:8
+    container_name: bikesafe-pgadmin
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # login da tela do pgAdmin (mude no .env se quiser)
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@bikesafe.dev}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_SENHA:-bikesafe}
+      # uso local: sem senha-mestra extra para guardar senhas de servidor
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
+    ports:
+      - "${PGADMIN_PUBLISH_PORT:-5050}:80"   # http://localhost:5050
+    configs:
+      # o servidor do Bike Safe já aparece cadastrado
+      - source: pgadmin_servers
+        target: /pgadmin4/servers.json
     volumes:
-      - .:/app                         # código ao vivo (sem rebuild) + data/ no seu PC
-    command: python main.py
+      - pgadmindata:/var/lib/pgadmin
 
 configs:
+  pgadmin_servers:
+    content: |
+      {
+        "Servers": {
+          "1": {
+            "Name": "Bike Safe",
+            "Group": "Servers",
+            "Host": "postgres",
+            "Port": 5432,
+            "MaintenanceDB": "bikesafe",
+            "Username": "${POSTGRES_USER:-admin}",
+            "SSLMode": "prefer"
+          }
+        }
+      }
+
   mosquitto_conf:
     content: |
-      # MQTT puro (SV, MP, Middleware) e WebSocket (dashboard/mobile no navegador)
+      # MQTT puro (Sensor e Processamento) e WebSocket (app no navegador)
       listener 1883
       protocol mqtt
 
@@ -73,9 +147,16 @@ configs:
       # desenvolvimento local: sem usuário/senha
       allow_anonymous true
 
+      # a carga das bases manda ~6 mil mensagens de uma vez:
+      # sem limite de fila por cliente, para o broker não descartar mensagens
+      max_queued_messages 0
+      max_inflight_messages 0
+      message_size_limit 0
+
       persistence true
       persistence_location /mosquitto/data/
 
 volumes:
   pgdata:
   mqttdata:
+  pgadmindata:
