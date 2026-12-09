@@ -1,4 +1,3 @@
-
 import threading
 import time
 
@@ -89,31 +88,25 @@ class SensorVirtual:
 
         if aguardar_mp:
             print("[SV] aguardando o Módulo de Processamento...")
-
             if not self._concluido.wait(timeout):
                 raise TimeoutError("O MP não respondeu a tempo.")
-
             return self._resposta_mp
 
     def _publicar_lista(self, nome, registros):
         for registro in registros:
             self.mqtt.publicar(f"{topicos.BASES}/{nome}", {"dado": registro})
-
         return len(registros)
 
     # ------------------------------------------------- 2) eventos -> MP
     def transmitir_acidentes(self, limite=None, intervalo_s=2.0):
         acidentes = self.acidentes_com_bike()
-
         if limite:
             acidentes = acidentes[:limite]
-
         for i, acidente in enumerate(acidentes, 1):
             self.mqtt.publicar(topicos.EVENTO_ACIDENTE, {
                 "seq": i, "total": len(acidentes), "dado": acidente,
             })
             print(f"[SV] evento {i}/{len(acidentes)}: acidente {acidente.get('protocolo')}")
-
             if intervalo_s and i < len(acidentes):
                 time.sleep(intervalo_s)
 

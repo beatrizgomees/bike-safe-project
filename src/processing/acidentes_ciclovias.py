@@ -35,7 +35,6 @@ class CruzamentoAcidentesCiclovias:
         self.geocodificador = geocodificador or Geocodificador()
         self.raio_m = raio_m
 
-    # ---------------------------------------------------------------- passos
     def acidentes_com_bike(self):
         dados = self.acidentes.buscar_dados()
 
@@ -53,11 +52,6 @@ class CruzamentoAcidentesCiclovias:
         return melhor, menor
 
     def lista_estacoes(self, apenas_validas=True):
-        """Estações: [{codigo, nome, localizacao, bairro, capacidade, lat, lon, coord_valida}].
-
-        apenas_validas=True (cruzamento): só as com coordenada dentro do Recife.
-        apenas_validas=False (carga completa): todas; lat/lon ficam como vieram.
-        """
         if not self.estacoes:
             return []
 
