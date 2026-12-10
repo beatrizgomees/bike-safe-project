@@ -10,16 +10,6 @@ from src.utils.geo import dentro_do_recife, RECIFE_BBOX
 
 
 class Geocodificador:
-    """Endereço + número -> lat/lon, usando o Nominatim (OpenStreetMap).
-
-    - Respeita a política do Nominatim: 1 requisição por segundo e User-Agent
-      identificado (defina GEOCODER_CONTATO no .env, ex.: seu e-mail).
-    - Guarda tudo num cache em disco (JSON). Se o programa for interrompido,
-      ao rodar de novo ele continua de onde parou e não repete consultas.
-    - Resultado: {"lat", "lon", "precisao"} ou None.
-        precisao = "endereco"  -> achou a rua com o número
-                   "rua"       -> achou só a rua (número não existe no mapa)
-    """
 
     URL = "https://nominatim.openstreetmap.org/search"
     INTERVALO_S = 1.1
@@ -36,7 +26,6 @@ class Geocodificador:
         self._ultima = 0.0
         self.consultas = 0
 
-    # ---------------------------------------------------------------- cache
     def _carregar(self):
         try:
             return json.loads(self.arquivo.read_text(encoding="utf-8"))
@@ -50,7 +39,6 @@ class Geocodificador:
             encoding="utf-8"
         )
 
-    # ---------------------------------------------------------------- consulta
     @staticmethod
     def _numero_valido(numero):
         numero = str(numero or "").strip()
@@ -126,7 +114,7 @@ class Geocodificador:
             if achou:
                 resultado = {"lat": achou[0], "lon": achou[1], "precisao": "rua"}
 
-        self.cache[chave] = resultado  # None também é guardado: não repete a consulta
+        self.cache[chave] = resultado  
 
         if self.consultas % 20 == 0:
             self.salvar()

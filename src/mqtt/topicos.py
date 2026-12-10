@@ -1,13 +1,3 @@
-"""Nomes dos tópicos MQTT (um lugar só, para SV, MP e Middleware concordarem).
-
-  O broker MQTT (Mosquitto) é o middleware: ninguém fala direto com ninguém.
-
-  SV --bases/*-->   broker --> MP   carga das bases (A, E, C): cruza e grava no banco
-  SV --eventos/*--> broker --> MP   fluxo de acidentes, um por vez (tempo real simulado)
-  MP --app/*-->     broker --> Dashboard / Mobile (WebSocket)
-  status/<nome>                 online/offline de cada componente (retido, com LWT)
-"""
-
 RAIZ = "bikesafe"
 
 # SV -> MP

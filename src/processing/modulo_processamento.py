@@ -41,6 +41,7 @@ class ModuloProcessamento:
         threading.Thread(target=self._trabalhar_eventos, daemon=True).start()
 
         print("[MP] pronto. Bases em", topicos.BASES, "| eventos em", topicos.EVENTO_ACIDENTE)
+
     def _receber(self, topico, mensagem):
         parte = topico[len(topicos.BASES) + 1:]
 
@@ -69,7 +70,6 @@ class ModuloProcessamento:
 
         return all(len(self._buffers.get(k, [])) >= n for k, n in esperado.items())
 
-    # --------------------------------------------------------------- processamento
     def _processar(self, fim, buffers):
         print("[MP] carga completa recebida, processando...")
 
@@ -89,7 +89,7 @@ class ModuloProcessamento:
 
             linhas = cruzamento.gerar(limite=fim.get("limite"))
 
-            with self._trava_ref:  # a partir daqui o MP já sabe tratar acidentes avulsos
+            with self._trava_ref:  
                 self._cruz = cruzamento
                 self._trechos = cruzamento._trechos()
                 self._estacoes = cruzamento.lista_estacoes()
@@ -106,7 +106,7 @@ class ModuloProcessamento:
             resposta = {"resumo": cruzamento.resumo(linhas), "contagem": contagem}
             print("[MP] concluído:", resposta["resumo"])
 
-        except Exception as erro:  # avisa o SV em vez de deixá-lo esperando
+        except Exception as erro:  
             traceback.print_exc()
             resposta = {"erro": f"{type(erro).__name__}: {erro}"}
 
@@ -115,7 +115,8 @@ class ModuloProcessamento:
 
         self.mqtt.publicar(topicos.MP_CONCLUIDO, resposta)
 
-    # ------------------------------------------------- acidente a acidente -> dashboard
+# tratamento de eventos em tempo real
+
     def _trabalhar_eventos(self):
         while True:
             mensagem = self._eventos.get()
@@ -177,7 +178,6 @@ class ModuloProcessamento:
         }
 
     def _garantir_referencias(self):
-        """Ciclovias e estações vêm da última carga; se o MP reiniciou, lê do banco."""
         with self._trava_ref:
             if self._cruz is not None:
                 return

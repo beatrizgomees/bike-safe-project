@@ -2,8 +2,6 @@ import math
 
 RAIO_TERRA_M = 6371000.0
 
-# Caixa aproximada do município do Recife (lat_min, lat_max, lon_min, lon_max).
-# Serve para descartar resultados de geocodificação que caíram fora da cidade.
 RECIFE_BBOX = (-8.16, -7.93, -35.02, -34.85)
 
 
@@ -51,7 +49,6 @@ def distancia_ponto_segmento_m(lat, lon, a, b):
 
 
 def distancia_ponto_linha_m(lat, lon, pontos):
-    """Menor distância (m) do ponto a uma linha: lista de (lat, lon)."""
     if not pontos:
         return math.inf
 

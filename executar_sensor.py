@@ -1,19 +1,4 @@
-"""Roda o Sensor Virtual dentro do Docker (serviço "sensor" do compose.yaml).
 
-Por padrão, só faz a carga dos dados:
-  1. espera o Módulo de Processamento ficar online no broker;
-  2. publica as bases (acidentes, ciclovias, estações) e espera o MP processar e gravar;
-  3. encerra.
-
-A transmissão de acidentes um a um ("tempo real") fica DESLIGADA. Ela só roda quando
-LIMITE_EVENTOS for maior que 0 — o experimento de latência (testes/exp1_latencia.py)
-liga essa etapa sozinho, porque precisa dela para medir.
-
-Ajustes pelo .env ou com -e (opcionais):
-  LIMITE_CRUZAMENTO  acidentes cruzados com a malha (vazio = padrão, "todos" = todos)  padrão 50
-  LIMITE_EVENTOS     acidentes transmitidos um a um (0 = não transmite)              padrão 0
-  INTERVALO_S        segundos entre um acidente e outro, se transmitir                padrão 2
-"""
 import os
 import time
 
