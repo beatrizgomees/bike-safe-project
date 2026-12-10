@@ -7,21 +7,8 @@ from src.utils.text_format import normalizar_texto
 
 
 class GeoJSONCollector(BaseCollector):
-    """Coletor de GeoJSON do portal.
-
-    Cada rota do arquivo é "destrinchada" em um registro por ponto do desenho:
-
-        {"rota": "Av. X", "bairro": "Boa Viagem", "sentido": "Bidirecional",
-         "tipo": "Ciclovia", "lat": -8.05, "lon": -34.90}
-
-    Os nomes das propriedades do arquivo podem variar, então cada campo é
-    procurado por uma lista de nomes possíveis (sem acento/maiúsculas).
-    Para ver as propriedades reais do arquivo: coletor.propriedades()
-    """
 
     campo_bairro = "bairro"
-
-    # campo de saída -> nomes possíveis da propriedade no arquivo
     CAMPOS = {
         "rota": ["rota", "nome", "name", "nome_rota", "logradouro", "via"],
         "bairro": ["bairros", "bairro"],
@@ -88,7 +75,6 @@ class GeoJSONCollector(BaseCollector):
 
     @staticmethod
     def _pontos(coordenadas):
-        """Lista de (lon, lat) de qualquer geometria (linha, multilinha, ponto...)."""
         if not coordenadas:
             return []
 
@@ -104,7 +90,6 @@ class GeoJSONCollector(BaseCollector):
 
     @staticmethod
     def _linhas(geometria):
-        """Lista de linhas, cada uma uma lista de (lat, lon). Pontos/polígonos são ignorados."""
         tipo = (geometria or {}).get("type")
         coords = (geometria or {}).get("coordinates") or []
 
@@ -118,13 +103,6 @@ class GeoJSONCollector(BaseCollector):
         return [[(p[1], p[0]) for p in parte] for parte in partes if len(parte) >= 2]
 
     def buscar_trechos(self):
-        """Um registro por trecho (linha) da rota, com todos os pontos juntos:
-
-            {"rota", "bairro", "sentido", "tipo", "pontos": [(lat, lon), ...],
-             "propriedades": {todas as propriedades originais do arquivo}}
-
-        Usado no cruzamento, que precisa da linha inteira (distância ponto-linha).
-        """
         chave = (self.resource_id, "trechos")
         cache = self._get_cache(chave)
 

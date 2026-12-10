@@ -63,7 +63,7 @@ class CruzamentoAcidentesCiclovias:
             valida = lat is not None and lon is not None and dentro_do_recife(lat, lon)
 
             if apenas_validas and not valida:
-                continue  # coordenada vazia, zerada ou fora do Recife
+                continue  
 
             resultado.append({
                 "codigo": str(e.get("codigo")),
@@ -93,12 +93,9 @@ class CruzamentoAcidentesCiclovias:
         return melhor, menor, no_raio
 
     def _trechos(self):
-        # buscar_trechos() tem cache, então chamar várias vezes não rebaixa o arquivo
         return {nome: c.buscar_trechos() for nome, c in self.redes.items()}
 
     def processar_um(self, acidente, trechos_por_rede=None, estacoes=None):
-        """Geocodifica 1 acidente; acha a ciclovia mais próxima de cada rede
-        e a estação de bike mais próxima."""
         trechos_por_rede = trechos_por_rede or self._trechos()
         estacoes = self.lista_estacoes() if estacoes is None else estacoes
 
@@ -165,11 +162,10 @@ class CruzamentoAcidentesCiclovias:
                 if i % 10 == 0:
                     print(f"  {i}/{len(bikes)} acidentes processados")
         finally:
-            self.geocodificador.salvar()  # guarda o cache mesmo se interromper (Ctrl+C)
+            self.geocodificador.salvar() 
 
         return linhas
 
-    # ---------------------------------------------------------------- saída
     def salvar_csv(self, linhas, caminho="data/acidentes_bike_x_ciclovias.csv"):
         if not linhas:
             raise ValueError("Nada para salvar.")
@@ -185,9 +181,7 @@ class CruzamentoAcidentesCiclovias:
         return caminho
 
     def salvar_banco(self, linhas, banco):
-        """Grava no banco (src.database.banco.Banco). Pode rodar várias vezes."""
         if self.estacoes:
-            # todas (inclusive sem coordenada); antes de acidente_estacao, que referencia
             banco.salvar_estacoes(self.lista_estacoes(apenas_validas=False))
 
         banco.salvar(linhas, list(self.redes))
@@ -196,12 +190,6 @@ class CruzamentoAcidentesCiclovias:
             banco.salvar_acidente_estacao(linhas)
 
     def salvar_dados_completos(self, banco, malha=None):
-        """Grava as bases COMPLETAS (não só o cruzamento) nas tabelas de dados:
-        acidentes, estacoes_bike, ciclovia_trechos e, se informada, malha_cicloviaria.
-
-        malha: MalhaCicloviariaCollector (opcional).
-        Devolve quantas linhas cada base tem, para conferir com o portal.
-        """
         contagem = {}
 
         acidentes = self.acidentes.buscar_dados()
